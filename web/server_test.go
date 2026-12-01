@@ -127,9 +127,9 @@ func TestErrors(t *testing.T) {
 		"/api/card?user=bad%20name": 400,
 		"/api/card?user=hidden":     403,
 		"/api/card?user=" + url.QueryEscape(strings.Repeat("a", 40)): 400,
-		"/api/report?user=ghost": 404,
-		"/u/ghost":               404,
-		"/api/nope":              404,
+		"/api/report?user=ghost":                                     404,
+		"/u/ghost":                                                   404,
+		"/api/nope":                                                  404,
 	}
 	for path, want := range cases {
 		if w := get(s, path); w.Code != want {
