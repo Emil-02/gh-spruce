@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [{{.Branch}}]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+{{- if .Dir}}
+    defaults:
+      run:
+        working-directory: {{.Dir}}
+{{- end}}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "{{.PHPVersion}}"
+          extensions: mbstring, dom, curl, zip, sqlite3, pdo_sqlite
+          coverage: none
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+      - name: Prepare environment
+        run: |
+          if [ -f .env.example ]; then cp .env.example .env; fi
+          php artisan key:generate --ansi
+{{- if .HasTests}}
+      - name: Test
+        run: php artisan test
+{{- else}}
+      - name: Verify application
+        run: php artisan --version
+{{- end}}

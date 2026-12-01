@@ -235,7 +235,7 @@ func (p *Planner) readme(rr checks.RepoReport, x checks.Result, patch *Patch, li
 var ciTemplate = map[stack.Kind]string{
 	stack.Next: "node", stack.Vite: "node", stack.Node: "node", stack.Flutter: "flutter", stack.Dart: "dart",
 	stack.Python: "python", stack.Go: "go", stack.Maven: "maven", stack.Gradle: "gradle", stack.Java: "java",
-	stack.Rust: "rust", stack.PHP: "php",
+	stack.Rust: "rust", stack.PHP: "php", stack.Laravel: "laravel",
 }
 
 type envVar struct{ Key, Value string }
@@ -311,7 +311,7 @@ func (p *Planner) ci(ctx context.Context, rr checks.RepoReport, patch *Patch) (b
 		}
 	case "gradle":
 		data["Gradlew"] = r.Has(in("gradlew"))
-	case "php":
+	case "php", "laravel":
 		var composer composerFile
 		raw, err := p.fileContent(ctx, r, in("composer.json"))
 		if err != nil {
@@ -366,7 +366,7 @@ func (p *Planner) exampleEnv(ctx context.Context, r *scan.Repo, st stack.Info) [
 var gitignoreTemplates = map[stack.Kind][]string{
 	stack.Next: {"Node"}, stack.Vite: {"Node"}, stack.Node: {"Node"}, stack.Flutter: {"Dart"}, stack.Dart: {"Dart"},
 	stack.Python: {"Python"}, stack.Go: {"Go"}, stack.Maven: {"Maven", "Java"}, stack.Gradle: {"Gradle", "Java"},
-	stack.Java: {"Java"}, stack.Rust: {"Rust"},
+	stack.Java: {"Java"}, stack.Rust: {"Rust"}, stack.Laravel: {"Laravel"},
 }
 
 const flutterIgnore = `
@@ -504,7 +504,7 @@ func stackNames(st stack.Info) []string {
 	names := map[stack.Kind]string{
 		stack.Next: "Next.js", stack.Vite: "Vite", stack.Node: "Node.js", stack.Flutter: "Flutter", stack.Dart: "Dart",
 		stack.Python: "Python", stack.Go: "Go", stack.Maven: "Java (Maven)", stack.Gradle: "Java (Gradle)",
-		stack.Java: "Java", stack.Rust: "Rust", stack.Static: "HTML / CSS / JavaScript",
+		stack.Java: "Java", stack.Rust: "Rust", stack.Laravel: "Laravel", stack.Static: "HTML / CSS / JavaScript",
 	}
 	var out []string
 	for _, k := range st.Kinds {
@@ -554,6 +554,8 @@ func setupSteps(st stack.Info, r *scan.Repo) []string {
 		return []string{"./gradlew build"}
 	case stack.Rust:
 		return []string{"cargo run"}
+	case stack.Laravel:
+		return []string{"composer install", "cp .env.example .env", "php artisan key:generate", "php artisan migrate", "php artisan serve"}
 	case stack.Static:
 		return []string{"# open index.html in your browser"}
 	}

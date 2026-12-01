@@ -24,6 +24,7 @@ const (
 	Java    Kind = "java"
 	Rust    Kind = "rust"
 	PHP     Kind = "php"
+	Laravel Kind = "laravel"
 	Static  Kind = "static"
 )
 
@@ -54,7 +55,7 @@ func (i Info) Primary() Kind {
 
 // IsApp reports whether the project is user-facing (screenshots make sense).
 func (i Info) IsApp() bool {
-	return i.Is(Next) || i.Is(Vite) || i.Is(Flutter) || i.Is(Static)
+	return i.Is(Next) || i.Is(Vite) || i.Is(Flutter) || i.Is(Laravel) || i.Is(Static)
 }
 
 var skipDirs = []string{"node_modules/", "vendor/", ".git/", "build/", "dist/", ".dart_tool/", "venv/", ".venv/", "example/", "examples/"}
@@ -191,7 +192,11 @@ func Detect(r *scan.Repo) Info {
 		case "python":
 			add(Python)
 		case "php":
-			add(PHP)
+			if has(dir, "artisan") {
+				add(Laravel)
+			} else {
+				add(PHP)
+			}
 		}
 	}
 	if !seen[Python] && pyFiles > 0 {
@@ -235,7 +240,7 @@ func Detect(r *scan.Repo) Info {
 
 var languageKinds = map[string]Kind{
 	"Python": Python, "Jupyter Notebook": Python, "Go": Go, "Java": Java, "Dart": Dart, "Rust": Rust,
-	"PHP": PHP, "JavaScript": Node, "TypeScript": Node, "HTML": Static, "CSS": Static,
+	"PHP": PHP, "Blade": Laravel, "JavaScript": Node, "TypeScript": Node, "HTML": Static, "CSS": Static,
 }
 
 func hasDep(readme, word string) bool { return strings.Contains(strings.ToLower(readme), word) }
@@ -265,6 +270,8 @@ func Topics(i Info, language string) []string {
 			t = append(t, "rust")
 		case PHP:
 			t = append(t, "php")
+		case Laravel:
+			t = append(t, "laravel", "php")
 		case Static:
 			t = append(t, "html", "css", "website")
 		}
@@ -274,6 +281,7 @@ func Topics(i Info, language string) []string {
 		t = append(t, "typescript")
 	case "javascript":
 		t = append(t, "javascript")
+	case "blade", "php":
 	case "c++":
 		t = append(t, "cpp")
 	case "c#":

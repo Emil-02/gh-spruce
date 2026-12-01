@@ -115,6 +115,32 @@ func TestPlanPHPCiWithoutTestScript(t *testing.T) {
 	}
 }
 
+func TestPlanLaravelCi(t *testing.T) {
+	s := ghtest.New(t)
+	s.JSON("GET /repos/octo/api/contents/composer.json", 200, map[string]string{
+		"content": b64(`{"require":{"php":"^8.2","laravel/framework":"^11.0"}}`)})
+	repo := phpRepo()
+	repo.Tree = append(repo.Tree, scan.Entry{Path: "artisan", Type: "blob"})
+	cfg := config.Default()
+	rr := checks.Evaluate(repo, cfg, now)
+	p := &Planner{Client: s.Client(), Config: cfg, Holder: "Octo Cat", Now: now}
+	patch, err := p.Plan(context.Background(), rr, map[string]bool{"ci": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ci := ""
+	for _, f := range patch.Files {
+		if f.Path == ".github/workflows/ci.yml" {
+			ci = f.Content
+		}
+	}
+	for _, want := range []string{"composer install", "php artisan key:generate", `php-version: "8.2"`} {
+		if !strings.Contains(ci, want) {
+			t.Errorf("ci.yml missing %q:\n%s", want, ci)
+		}
+	}
+}
+
 func fakeAPI(t *testing.T) *ghtest.Server {
 	s := ghtest.New(t)
 	s.JSON("GET /licenses/mit", 200, map[string]string{"body": "MIT License\n\nCopyright (c) [year] [fullname]\n"})

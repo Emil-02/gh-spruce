@@ -33,6 +33,8 @@ func TestDetect(t *testing.T) {
 		{"loose python", repo("kamus.py", "data/words.txt"), []Kind{Python}, "", "", false},
 		{"python with tests", repo("requirements.txt", "app.py", "tests/test_app.py"), []Kind{Python}, "", "", true},
 		{"go", repo("go.mod", "main.go", "x_test.go"), []Kind{Go}, "", "", true},
+		{"laravel", repo("composer.json", "artisan", "tests/Feature/ExampleTest.php"), []Kind{Laravel}, "", "", true},
+		{"laravel in a subdirectory", repo("web/composer.json", "web/artisan"), []Kind{Laravel}, "web", "", false},
 		{"maven", repo("pom.xml", "src/main/java/A.java"), []Kind{Maven}, "", "", false},
 		{"plain java", repo("src/Main.java", "src/Util.java"), []Kind{Java}, "", "", false},
 		{"php", repo("composer.json", "src/Controller.php"), []Kind{PHP}, "", "", false},
@@ -70,6 +72,12 @@ func TestTopics(t *testing.T) {
 	want := []string{"nextjs", "react", "typescript", "supabase"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Topics() = %v, want %v", got, want)
+	}
+
+	laravel := Topics(Info{Kinds: []Kind{Laravel}}, "Blade")
+	wantLaravel := []string{"laravel", "php"}
+	if !reflect.DeepEqual(laravel, wantLaravel) {
+		t.Errorf("Topics(Laravel) = %v, want %v", laravel, wantLaravel)
 	}
 }
 

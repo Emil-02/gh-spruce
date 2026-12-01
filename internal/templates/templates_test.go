@@ -15,9 +15,9 @@ func TestCITemplatesAreValidYAML(t *testing.T) {
 	node := map[string]any{"PM": "pnpm", "Install": "pnpm install", "Run": "pnpm run", "Scripts": []string{"lint", "build"},
 		"Lockfile": "pnpm-lock.yaml", "Env": []struct{ Key, Value string }{{"NEXT_PUBLIC_URL", "https://example.com"}}}
 	php := map[string]any{"Test": true, "PHPVersion": "8.3"}
-	for _, name := range []string{"node", "flutter", "dart", "python", "go", "maven", "gradle", "java", "rust", "php"} {
+	for _, name := range []string{"node", "flutter", "dart", "python", "go", "maven", "gradle", "java", "rust", "php", "laravel"} {
 		for _, v := range variants {
-			data := map[string]any{}
+			data := map[string]any{"PHPVersion": "8.4"}
 			for k, x := range v {
 				data[k] = x
 			}
