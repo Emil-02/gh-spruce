@@ -12,6 +12,8 @@
 
 > **Using an AI coding agent?** Install [`jaga-skill`](https://github.com/Emil-02/jaga/tree/main/skills/jaga-skill) with `npx jaga-skill init` — a gate that stops the agent before commit/deploy when secrets or personal data are detected. `gh-spruce` is part of the repo-health checks behind it.
 
+> Part of [amboyy-tools](https://emil-02.github.io/amboyy-tools/): small open-source tools to check your code, apps, and network before you ship.
+
 🇮🇩 [Baca dalam Bahasa Indonesia](README.id.md)
 
 <p align="center">

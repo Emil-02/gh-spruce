@@ -4,6 +4,8 @@
 
 🇬🇧 [Read in English](README.md)
 
+> Bagian dari [amboyy-tools](https://emil-02.github.io/amboyy-tools/): kumpulan tool open source untuk memeriksa kode, aplikasi, dan jaringan sebelum dirilis.
+
 **🌐 Coba langsung di browser tanpa install: [gh-spruce.vercel.app](https://gh-spruce.vercel.app)**
 
 <p align="center">
