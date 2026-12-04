@@ -139,6 +139,20 @@ func TestBoilerplateReadme(t *testing.T) {
 	}
 }
 
+func TestBoilerplateReadmeNoFalsePositives(t *testing.T) {
+	cases := []string{
+		"# netboy\n\nAdding new rules is easy: drop a file in rules/.",
+		"# my-app\n\nScaffolded with `ng new`, then rebuilt as a booking system.",
+		"# shop\n\nInitialised with `vue create`, now a full storefront.",
+		"# tool\n\n## Project setup\n\n```\nnpm install\n```\n\nThen set DATABASE_URL and run the migrations.",
+	}
+	for _, c := range cases {
+		if IsBoilerplateReadme(c) {
+			t.Errorf("IsBoilerplateReadme(%q) = true, want false", c)
+		}
+	}
+}
+
 func TestJunkAndLargeFiles(t *testing.T) {
 	r := healthy()
 	r.Tree = append(r.Tree,
