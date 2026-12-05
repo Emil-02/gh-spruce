@@ -19,16 +19,29 @@ import (
 
 type Client struct {
 	rest *api.RESTClient
+	host string
 }
 
 type Options struct {
-	Host      string
+	// Host defaults to GH_HOST, then gh's logged-in host, then github.com.
+	Host string
+	// Token defaults to the token gh would use for Host.
 	Token     string
 	Transport http.RoundTripper
 	CacheTTL  time.Duration
 }
 
+// ErrNoToken is returned by New when no token is available for the host.
+var ErrNoToken = errors.New("no GitHub token found")
+
 func New(opts Options) (*Client, error) {
+	opts.Host = ResolveHost(opts.Host, ConfiguredHost)
+	if opts.Token == "" {
+		opts.Token, _ = Token(opts.Host)
+		if opts.Token == "" {
+			return nil, fmt.Errorf("%w for %s", ErrNoToken, opts.Host)
+		}
+	}
 	o := api.ClientOptions{
 		Host:      opts.Host,
 		AuthToken: opts.Token,
@@ -43,8 +56,17 @@ func New(opts Options) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Client{rest: rest}, nil
+	return &Client{rest: rest, host: opts.Host}, nil
 }
+
+// Host is the GitHub hostname the client talks to, e.g. "github.com".
+func (c *Client) Host() string { return c.host }
+
+// WebURL returns the browser URL of path (e.g. "owner/repo") on the client's host.
+func (c *Client) WebURL(path string) string { return WebURL(c.host, path) }
+
+// GraphQLURL is the GraphQL endpoint of the client's host.
+func (c *Client) GraphQLURL() string { return GraphQLURL(c.host) }
 
 // Status returns the HTTP status code of an API error, or 0.
 func Status(err error) int {
@@ -121,7 +143,7 @@ func (c *Client) GraphQL(ctx context.Context, query string, vars map[string]any,
 			Message string `json:"message"`
 		} `json:"errors"`
 	}
-	if err := c.Send(ctx, http.MethodPost, "graphql", map[string]any{"query": query, "variables": vars}, &resp); err != nil {
+	if err := c.Send(ctx, http.MethodPost, c.GraphQLURL(), map[string]any{"query": query, "variables": vars}, &resp); err != nil {
 		return err
 	}
 	for _, e := range resp.Errors {

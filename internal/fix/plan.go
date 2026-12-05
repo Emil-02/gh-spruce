@@ -217,7 +217,7 @@ func (p *Planner) readme(rr checks.RepoReport, x checks.Result, patch *Patch, li
 		target = r.ReadmePath
 	}
 	data := map[string]any{
-		"Name": r.Name, "FullName": r.FullName, "Description": r.Description, "Dir": rr.Stack.Dir,
+		"Name": r.Name, "FullName": r.FullName, "URL": r.HTMLURL(), "Description": r.Description, "Dir": rr.Stack.Dir,
 		"Demo": checks.DemoURL(r), "Stack": stackNames(rr.Stack), "Setup": setupSteps(rr.Stack, r),
 		"License": r.License,
 	}

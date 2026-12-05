@@ -77,7 +77,7 @@ func (a *Applier) Apply(ctx context.Context, p *Patch) Outcome {
 	}
 	if out.Mode == "" {
 		out.Mode = "metadata"
-		out.URL = "https://github.com/" + p.FullName
+		out.URL = a.Client.WebURL(p.FullName)
 	}
 	return out
 }
@@ -127,7 +127,7 @@ func (a *Applier) commit(ctx context.Context, p *Patch) (string, error) {
 		if err := a.Client.Send(ctx, http.MethodPatch, base+"/git/refs/heads/"+escapeRef(r.DefaultBranch), map[string]any{"sha": commit.SHA}, nil); err != nil {
 			return "", fmt.Errorf("updating %s: %w", r.DefaultBranch, err)
 		}
-		return fmt.Sprintf("https://github.com/%s/commit/%s", r.FullName, commit.SHA), nil
+		return a.Client.WebURL(r.FullName + "/commit/" + commit.SHA), nil
 	}
 
 	err := a.Client.Send(ctx, http.MethodPost, base+"/git/refs", map[string]any{"ref": "refs/heads/" + Branch, "sha": commit.SHA}, nil)

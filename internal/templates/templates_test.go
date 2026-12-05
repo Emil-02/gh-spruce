@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Emil-02/gh-spruce/internal/scan"
 	"gopkg.in/yaml.v3"
 )
 
@@ -77,5 +78,29 @@ func TestPHPTemplate(t *testing.T) {
 	}
 	if !strings.Contains(out, `php-version: "8.1"`) {
 		t.Errorf("php template without the php version:\n%s", out)
+	}
+}
+
+func TestRepoLinksUseRepoHost(t *testing.T) {
+	cases := []struct{ url, want string }{
+		{"", "https://github.com/octo/app"},
+		{"https://ghe.example.com/octo/app", "https://ghe.example.com/octo/app"},
+	}
+	for _, c := range cases {
+		r := &scan.Repo{Owner: "octo", Name: "app", FullName: "octo/app", URL: c.url}
+		sec, err := Render("SECURITY.md.tmpl", r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(sec, "("+c.want+"/security/advisories/new)") {
+			t.Errorf("SECURITY.md for %q:\n%s", c.url, sec)
+		}
+		readme, err := Render("README.md.tmpl", map[string]any{"Name": "app", "FullName": "octo/app", "URL": r.HTMLURL()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(readme, "git clone "+c.want+".git") {
+			t.Errorf("README for %q:\n%s", c.url, readme)
+		}
 	}
 }

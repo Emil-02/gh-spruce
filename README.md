@@ -91,7 +91,19 @@ gh spruce audit my-org --public --md -o HEALTH.md
 | `gh spruce tui [owner]` | Interactive browser: `space` select, `a` select all fixable, `f` fix, `o` open in browser. |
 | `gh spruce checks` | Lists every check with its weight, scope and whether it can be fixed. |
 
-Common flags: `-R/--repo`, `--public`, `--private`, `--include-forks`, `--include-archived`, `--fast` (GraphQL scan with far fewer API calls, top two directory levels only), `--config`, `--concurrency`.
+Common flags: `-R/--repo`, `--public`, `--private`, `--include-forks`, `--include-archived`, `--fast` (GraphQL scan with far fewer API calls, top two directory levels only), `--config`, `--concurrency`, `--hostname`.
+
+### GitHub Enterprise Server
+
+Pass `--hostname` (or set `GH_HOST`, like `gh` itself) to audit and fix repositories on a GitHub Enterprise Server or ghe.com instance. The host is picked the same way `gh` picks it: `--hostname`, then `GH_HOST`, then the host you are logged in to with `gh` when there is exactly one, then github.com.
+
+```bash
+gh auth login --hostname ghe.example.com
+gh spruce audit --hostname ghe.example.com
+GH_HOST=ghe.example.com gh spruce fix --dry-run
+```
+
+The token is the one `gh` uses for that host: `GH_ENTERPRISE_TOKEN` / `GITHUB_ENTERPRISE_TOKEN` for Enterprise Server hosts, `GH_TOKEN` / `GITHUB_TOKEN` for github.com and ghe.com, otherwise the token stored by `gh auth login --hostname`. Links in reports, pull requests and generated files point to the same host. The hosted web service only supports github.com.
 
 ## What is checked
 

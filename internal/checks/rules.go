@@ -145,6 +145,14 @@ func DemoURL(r *scan.Repo) string {
 		return strings.TrimRight(best, ".,")
 	}
 	if r.HasPages {
+		if host := r.Host(); host != "github.com" {
+			// GitHub Enterprise Server and ghe.com serve Pages from pages.<host>.
+			base := fmt.Sprintf("https://pages.%s/%s/", host, r.Owner)
+			if strings.EqualFold(r.Name, r.Owner+".github.io") || strings.EqualFold(r.Name, r.Owner+"."+host) {
+				return base
+			}
+			return base + r.Name + "/"
+		}
 		if strings.EqualFold(r.Name, r.Owner+".github.io") {
 			return "https://" + strings.ToLower(r.Owner) + ".github.io/"
 		}

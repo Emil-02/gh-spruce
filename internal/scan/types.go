@@ -3,6 +3,7 @@
 package scan
 
 import (
+	"net/url"
 	"path"
 	"strings"
 	"time"
@@ -52,6 +53,23 @@ type Repo struct {
 	ReadmePath    string       `json:"readme_path,omitempty"`
 	Readme        string       `json:"-"`
 	LastRun       *WorkflowRun `json:"last_run,omitempty"`
+}
+
+// Host is the GitHub hostname the repository lives on, taken from its URL
+// (github.com when unknown).
+func (r *Repo) Host() string {
+	if u, err := url.Parse(r.URL); err == nil && u.Host != "" {
+		return strings.ToLower(u.Host)
+	}
+	return "github.com"
+}
+
+// HTMLURL is the browser URL of the repository.
+func (r *Repo) HTMLURL() string {
+	if r.URL != "" {
+		return strings.TrimSuffix(r.URL, "/")
+	}
+	return "https://" + r.Host() + "/" + r.FullName
 }
 
 // Has reports whether a file exists at p (case-insensitive).

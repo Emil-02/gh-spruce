@@ -38,8 +38,11 @@ type session struct {
 	report *checks.Report
 }
 
-// newClient is replaced in tests.
-var newClient = func() (*gh.Client, error) { return gh.New(gh.Options{}) }
+// newClient and configuredHost are replaced in tests.
+var (
+	newClient      = func(host string) (*gh.Client, error) { return gh.New(gh.Options{Host: host}) }
+	configuredHost = gh.ConfiguredHost
+)
 
 var now = time.Now
 
@@ -48,13 +51,15 @@ func isTTY(f *os.File) bool { return term.IsTerminal(int(f.Fd())) }
 func load(cmd *cobra.Command, args []string, f *scanFlags) (*session, error) {
 	cfgPath, _ := cmd.Flags().GetString("config")
 	conc, _ := cmd.Flags().GetInt("concurrency")
+	hostFlag, _ := cmd.Flags().GetString("hostname")
 	cfg, err := config.Load(cfgPath)
 	if err != nil {
 		return nil, err
 	}
-	client, err := newClient()
+	host := gh.ResolveHost(hostFlag, configuredHost)
+	client, err := newClient(host)
 	if err != nil {
-		return nil, fmt.Errorf("%w\nlog in with: gh auth login", err)
+		return nil, fmt.Errorf("%w\nlog in with: %s", err, loginHint(host))
 	}
 	opts := scan.Options{Concurrency: conc, Ignore: cfg.Ignored, IncludeForks: f.includeForks, IncludeArchived: f.includeArchived, Fast: f.fast}
 	if len(args) > 0 {
@@ -89,6 +94,13 @@ func load(cmd *cobra.Command, args []string, f *scanFlags) (*session, error) {
 		return nil, err
 	}
 	return &session{client: client, config: cfg, report: checks.Build(res, cfg, now())}, nil
+}
+
+func loginHint(host string) string {
+	if host == gh.DefaultHost {
+		return "gh auth login"
+	}
+	return "gh auth login --hostname " + host
 }
 
 func ownerArgs(cmd *cobra.Command, args []string) error {

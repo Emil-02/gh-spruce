@@ -58,6 +58,8 @@ gh spruce card               # tulis spruce-card.svg
 gh spruce tui                # mode interaktif
 ```
 
+GitHub Enterprise Server: tambahkan `--hostname ghe.example.com` (atau set `GH_HOST`). Urutan pemilihan host sama seperti `gh`: `--hostname`, lalu `GH_HOST`, lalu host tempat kamu login di `gh` kalau hanya ada satu, lalu github.com. Token diambil dari `GH_ENTERPRISE_TOKEN` / `GITHUB_ENTERPRISE_TOKEN`, atau dari `gh auth login --hostname ghe.example.com`.
+
 ## Aman dipakai
 
 - Tidak ada yang berubah sebelum kamu konfirmasi. `--dry-run` hanya menampilkan pratinjau, dan `--show` mencetak isi tiap file.

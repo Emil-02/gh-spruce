@@ -43,13 +43,15 @@ automatically, and renders a shareable SVG card for your profile README.`,
   gh spruce audit octocat -v      # someone else's public repositories
   gh spruce fix --dry-run         # preview fixes
   gh spruce fix --only license,topics
-  gh spruce card -o spruce.svg`,
+  gh spruce card -o spruce.svg
+  gh spruce audit --hostname ghe.example.com   # GitHub Enterprise Server`,
 		Version:       Version(),
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
 	root.PersistentFlags().String("config", "", "path to a .spruce.yml config file")
 	root.PersistentFlags().Int("concurrency", 8, "number of repositories scanned in parallel")
+	root.PersistentFlags().String("hostname", "", "GitHub hostname, e.g. a GitHub Enterprise Server (default: $GH_HOST, gh's logged-in host, or github.com)")
 	root.AddCommand(newAuditCmd(), newFixCmd(), newCardCmd(), newChecksCmd(), newTUICmd())
 	return root
 }

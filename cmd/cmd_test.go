@@ -23,7 +23,8 @@ func fake(t *testing.T) *ghtest.Server {
 		{"path": "main.go", "type": "blob"}, {"path": "go.mod", "type": "blob"}}})
 	s.JSON("GET /licenses/mit", 200, map[string]string{"body": "MIT [year] [fullname]"})
 	s.JSON("GET /gitignore/templates/Go", 200, map[string]string{"source": "*.exe"})
-	newClient = func() (*gh.Client, error) { return s.Client(), nil }
+	newClient = func(string) (*gh.Client, error) { return s.Client(), nil }
+	configuredHost = func() (string, string) { return "github.com", "default" }
 	now = func() time.Time { return time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC) }
 	t.Setenv("NO_COLOR", "1")
 	return s
@@ -88,5 +89,43 @@ func TestChecksCommand(t *testing.T) {
 	out, err := run(t, "checks")
 	if err != nil || !strings.Contains(out, "secrets") || !strings.Contains(out, "opt-in") {
 		t.Errorf("checks output: %v\n%s", err, out)
+	}
+}
+
+func TestHostnameFlag(t *testing.T) {
+	cases := []struct {
+		name, env, configured string
+		args                  []string
+		want                  string
+	}{
+		{"default", "", "github.com", nil, "github.com"},
+		{"single logged-in host", "", "ghe.example.com", nil, "ghe.example.com"},
+		{"GH_HOST wins over logged-in host", "env.example.com", "ghe.example.com", nil, "env.example.com"},
+		{"flag", "", "github.com", []string{"--hostname", "https://GHE.example.com/"}, "ghe.example.com"},
+		{"flag wins over GH_HOST and logged-in host", "env.example.com", "cfg.example.com", []string{"--hostname", "ghe.example.com"}, "ghe.example.com"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s := fake(t)
+			t.Setenv("GH_HOST", c.env)
+			configuredHost = func() (string, string) { return c.configured, "test" }
+			var got string
+			newClient = func(host string) (*gh.Client, error) { got = host; return s.Client(), nil }
+			if _, err := run(t, append([]string{"audit", "--json"}, c.args...)...); err != nil {
+				t.Fatal(err)
+			}
+			if got != c.want {
+				t.Errorf("client host = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+func TestLoginHint(t *testing.T) {
+	if got := loginHint("github.com"); got != "gh auth login" {
+		t.Errorf("loginHint(github.com) = %q", got)
+	}
+	if got := loginHint("ghe.example.com"); got != "gh auth login --hostname ghe.example.com" {
+		t.Errorf("loginHint(ghe) = %q", got)
 	}
 }

@@ -266,7 +266,7 @@ func pinned(ctx context.Context, c *gh.Client, login string) ([]Pinned, bool) {
 		} `json:"data"`
 	}
 	body := map[string]any{"query": q, "variables": map[string]any{"login": login}}
-	if err := c.Send(ctx, http.MethodPost, "graphql", body, &out); err != nil || len(out.Errors) > 0 {
+	if err := c.Send(ctx, http.MethodPost, c.GraphQLURL(), body, &out); err != nil || len(out.Errors) > 0 {
 		return nil, false
 	}
 	var res []Pinned

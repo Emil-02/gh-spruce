@@ -196,6 +196,22 @@ func TestDemoURL(t *testing.T) {
 	}
 }
 
+func TestDemoURLEnterprise(t *testing.T) {
+	cases := []struct{ url, name, want string }{
+		{"https://ghe.example.com/Octo/site", "site", "https://pages.ghe.example.com/Octo/site/"},
+		{"https://ghe.example.com/Octo/Octo.github.io", "Octo.github.io", "https://pages.ghe.example.com/Octo/"},
+		{"https://ghe.example.com/Octo/octo.ghe.example.com", "octo.ghe.example.com", "https://pages.ghe.example.com/Octo/"},
+		{"https://octo.ghe.com/Octo/site", "site", "https://pages.octo.ghe.com/Octo/site/"},
+		{"https://github.com/Octo/site", "site", "https://octo.github.io/site/"},
+	}
+	for _, c := range cases {
+		r := &scan.Repo{Owner: "Octo", Name: c.name, URL: c.url, HasPages: true}
+		if got := DemoURL(r); got != c.want {
+			t.Errorf("DemoURL(%s) = %q, want %q", c.url, got, c.want)
+		}
+	}
+}
+
 func TestHasScreenshot(t *testing.T) {
 	cases := map[string]bool{
 		"![CI](https://github.com/a/b/actions/workflows/ci.yml/badge.svg)": false,
