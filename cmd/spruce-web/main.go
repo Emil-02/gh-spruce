@@ -7,6 +7,7 @@ import (
 	"flag"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/Emil-02/gh-spruce/web"
 )
@@ -20,6 +21,16 @@ func main() {
 	mux.Handle("/api/", web.Default())
 	mux.Handle("/u/", web.Default())
 	mux.Handle("/", http.FileServer(http.Dir(*static)))
+	srv := &http.Server{
+		Addr:              *addr,
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		// Must outlast the 25s GitHub audit timeout in web.Config.
+		WriteTimeout:   40 * time.Second,
+		IdleTimeout:    120 * time.Second,
+		MaxHeaderBytes: 1 << 20,
+	}
 	log.Printf("gh-spruce web on http://%s", *addr)
-	log.Fatal(http.ListenAndServe(*addr, mux))
+	log.Fatal(srv.ListenAndServe())
 }
