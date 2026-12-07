@@ -1,0 +1,2 @@
+# Card tests compare generated SVGs byte for byte.
+internal/card/testdata/*.svg text eol=lf
