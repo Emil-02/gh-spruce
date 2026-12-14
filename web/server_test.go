@@ -10,15 +10,29 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/Emil-02/gh-spruce/internal/checks"
 )
 
 type fakeGitHub struct {
 	calls     atomic.Int32
 	rateLimit bool
+	// badToken makes GitHub reject every request with HTTP 401.
+	badToken atomic.Bool
+}
+
+func jsonResponse(r *http.Request, status int, body string) *http.Response {
+	return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(body)), Request: r}
 }
 
 func (f *fakeGitHub) RoundTrip(r *http.Request) (*http.Response, error) {
 	f.calls.Add(1)
+	if f.badToken.Load() {
+		return jsonResponse(r, http.StatusUnauthorized, `{"message":"Bad credentials"}`), nil
+	}
+	if strings.HasSuffix(r.URL.Path, "/rate_limit") {
+		return jsonResponse(r, http.StatusOK, `{"resources":{}}`), nil
+	}
 	b, _ := io.ReadAll(r.Body)
 	var req struct {
 		Query     string         `json:"query"`
@@ -185,7 +199,80 @@ func TestPageAndReport(t *testing.T) {
 	if w.Header().Get("Access-Control-Allow-Origin") != "*" {
 		t.Error("report should allow CORS")
 	}
-	if w := get(s, "/api/health"); w.Code != 200 || !strings.Contains(w.Body.String(), `"tokens":1`) {
+	if w := get(s, "/api/health"); w.Code != 200 || !strings.Contains(w.Body.String(), `"ok":true`) || !strings.Contains(w.Body.String(), `"tokens":1`) {
 		t.Errorf("health: %s", w.Body.String())
 	}
+}
+
+func TestRejectedTokenIsReported(t *testing.T) {
+	f := &fakeGitHub{}
+	f.badToken.Store(true)
+	now := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
+	s, err := New(Config{Tokens: []string{"expired"}, Transport: f, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	w := get(s, "/api/badge?repo=Octo/app")
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("badge status = %d, body %s", w.Code, w.Body.String())
+	}
+	w = get(s, "/api/card?user=Octo")
+	if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "server token rejected by GitHub") {
+		t.Fatalf("card: %d %s", w.Code, w.Body.String())
+	}
+
+	// A rejected token rests instead of hitting GitHub on every request.
+	calls := f.calls.Load()
+	get(s, "/api/card?user=Other")
+	if f.calls.Load() != calls {
+		t.Fatalf("rejected token was retried immediately: %d -> %d calls", calls, f.calls.Load())
+	}
+
+	w = get(s, "/api/health")
+	if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), `"ok":false`) || !strings.Contains(w.Body.String(), `"rejected":1`) {
+		t.Fatalf("health with rejected token: %d %s", w.Code, w.Body.String())
+	}
+
+	// Health results are cached for a minute.
+	f.badToken.Store(false)
+	if w := get(s, "/api/health"); w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("health should be cached: %d %s", w.Code, w.Body.String())
+	}
+
+	// After the token is replaced (here: accepted again), the server recovers.
+	now = now.Add(rejectedRest + time.Second)
+	if w := get(s, "/api/health"); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"working":1`) {
+		t.Fatalf("health after recovery: %d %s", w.Code, w.Body.String())
+	}
+	if w := get(s, "/api/badge?repo=Octo/app"); w.Code != http.StatusOK {
+		t.Fatalf("badge after recovery: %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestRejectedTokenFallsBackToNextToken(t *testing.T) {
+	good := &fakeGitHub{}
+	bad := &fakeGitHub{}
+	bad.badToken.Store(true)
+	s, err := New(Config{Tokens: []string{"bad", "good"}, Transport: byToken{"bad": bad, "good": good}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		if w := get(s, "/api/badge?repo=Octo/app&label=r"+string(rune('a'+i))); w.Code != http.StatusOK {
+			t.Fatalf("request %d: %d %s", i, w.Code, w.Body.String())
+		}
+		s.reports = newCache[*checks.Report](256, time.Now)
+	}
+}
+
+// byToken routes requests to a fake GitHub per Authorization token.
+type byToken map[string]*fakeGitHub
+
+func (b byToken) RoundTrip(r *http.Request) (*http.Response, error) {
+	tok := strings.TrimPrefix(r.Header.Get("Authorization"), "token ")
+	if f, ok := b[tok]; ok {
+		return f.RoundTrip(r)
+	}
+	return jsonResponse(r, http.StatusUnauthorized, `{"message":"unknown token"}`), nil
 }

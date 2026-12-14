@@ -212,6 +212,8 @@ GITHUB_TOKEN=$(gh auth token) go run ./cmd/spruce-web   # http://localhost:8080
 
 In production, set `GITHUB_TOKENS` to one or more comma-separated fine-grained tokens with read-only access to public repositories. The service rotates between them when one hits the rate limit. Use `BLOCKED_USERS` to opt profiles out.
 
+Fine-grained tokens expire (30 days by default), so pick a long expiry and point an uptime monitor at `/api/health`. It asks GitHub whether each token is still accepted and answers `503` with `"ok":false` once every token has been rejected. Cards and badges then say *server token rejected by GitHub* instead of a generic error, and the function log names the rejected token by position. After replacing a token, redeploy so the function picks it up.
+
 ## Contributing
 
 New checks, CI templates and card themes are very welcome. Look for [good first issues](https://github.com/Emil-02/gh-spruce/labels/good%20first%20issue) and read [CONTRIBUTING.md](CONTRIBUTING.md).

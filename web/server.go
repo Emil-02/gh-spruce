@@ -7,7 +7,6 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"html/template"
 	"log"
 	"net/http"
@@ -43,6 +42,11 @@ type Server struct {
 	group   singleflight.Group
 	blocked map[string]bool
 	rules   *config.Config
+
+	healthMu       sync.Mutex
+	healthAt       time.Time
+	healthOK       int
+	healthRejected int
 }
 
 func New(cfg Config) (*Server, error) {
@@ -123,6 +127,8 @@ func classify(err error) (int, string) {
 		return http.StatusTooManyRequests, err.Error()
 	case errors.Is(err, ErrNoTokens):
 		return http.StatusServiceUnavailable, "server is not configured"
+	case errors.Is(err, ErrTokenRejected):
+		return http.StatusServiceUnavailable, "server token rejected by GitHub"
 	case errors.Is(err, context.DeadlineExceeded):
 		return http.StatusGatewayTimeout, "GitHub took too long, try again"
 	}
@@ -162,6 +168,8 @@ func (s *Server) report(ctx context.Context, owner, repo string) (*checks.Report
 		if err != nil {
 			if errors.Is(err, scan.ErrNotFound) {
 				s.reports.set(key, nil, err, time.Minute)
+			} else if status, _ := classify(err); status == http.StatusBadGateway {
+				log.Printf("gh-spruce web: %s: %v", key, err)
 			}
 			return nil, err
 		}
@@ -220,12 +228,36 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "page":
 		s.page(w, r, q.Get("user"))
 	case "health":
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = fmt.Fprintf(w, `{"ok":true,"tokens":%d}`, len(s.pool.clients))
+		s.health(w, r)
 	default:
 		http.NotFound(w, r)
 	}
 }
+
+// health reports whether GitHub still accepts the configured tokens. The
+// check is cached briefly so uptime monitors cannot drain the API.
+func (s *Server) health(w http.ResponseWriter, r *http.Request) {
+	s.healthMu.Lock()
+	if s.healthAt.IsZero() || s.cfg.Now().Sub(s.healthAt) >= healthTTL {
+		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		s.healthOK, s.healthRejected = s.pool.Check(ctx)
+		cancel()
+		s.healthAt = s.cfg.Now()
+	}
+	ok, rejected := s.healthOK, s.healthRejected
+	s.healthMu.Unlock()
+
+	total := len(s.pool.clients)
+	healthy := total > 0 && ok > 0
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	if !healthy {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": healthy, "tokens": total, "working": ok, "rejected": rejected})
+}
+
+const healthTTL = time.Minute
 
 func (s *Server) card(w http.ResponseWriter, r *http.Request, q url.Values) {
 	get := q.Get
