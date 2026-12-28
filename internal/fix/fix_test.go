@@ -234,7 +234,8 @@ func patch() *Patch {
 
 func TestApplyPullRequest(t *testing.T) {
 	s := applyServer(t)
-	s.JSON("POST /repos/octo/shop/git/refs", 422, map[string]string{"message": "Reference already exists"})
+	s.JSON("GET /repos/octo/shop/git/ref/heads/spruce/fixes", 200, map[string]any{"object": map[string]string{"sha": "branch1"}})
+	s.JSON("GET /repos/octo/shop/git/commits/branch1", 200, map[string]any{"tree": map[string]string{"sha": "branchtree"}})
 	s.JSON("PATCH /repos/octo/shop/git/refs/heads/spruce/fixes", 200, map[string]any{})
 	s.JSON("GET /repos/octo/shop/pulls", 200, []any{})
 	s.JSON("POST /repos/octo/shop/pulls", 201, map[string]string{"html_url": "https://github.com/octo/shop/pull/1"})
@@ -244,11 +245,15 @@ func TestApplyPullRequest(t *testing.T) {
 		t.Fatalf("outcome = %+v", out)
 	}
 	tree := s.Find(http.MethodPost, "/repos/octo/shop/git/trees")[0].Body
-	if tree["base_tree"] != "tree1" {
+	if tree["base_tree"] != "branchtree" {
 		t.Errorf("tree body = %v", tree)
 	}
+	commit := s.Find(http.MethodPost, "/repos/octo/shop/git/commits")[0].Body
+	if parents, ok := commit["parents"].([]any); !ok || len(parents) != 1 || parents[0] != "branch1" {
+		t.Errorf("commit parents = %v", commit["parents"])
+	}
 	upd := s.Find(http.MethodPatch, "/repos/octo/shop/git/refs/heads/spruce/fixes")
-	if len(upd) != 1 || upd[0].Body["force"] != true || upd[0].Body["sha"] != "commit2" {
+	if len(upd) != 1 || upd[0].Body["force"] != nil || upd[0].Body["sha"] != "commit2" {
 		t.Errorf("branch update = %+v", upd)
 	}
 	pr := s.Find(http.MethodPost, "/repos/octo/shop/pulls")[0].Body

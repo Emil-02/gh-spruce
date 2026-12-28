@@ -94,6 +94,24 @@ func (a *Applier) commit(ctx context.Context, p *Patch) (string, error) {
 		return "", fmt.Errorf("reading %s: %w", r.DefaultBranch, err)
 	}
 	head := ref.Object.SHA
+	branchExists := false
+	if !a.Direct {
+		var branchRef struct {
+			Object struct {
+				SHA string `json:"sha"`
+			} `json:"object"`
+		}
+		err := a.Client.Get(ctx, base+"/git/ref/heads/"+escapeRef(Branch), &branchRef)
+		switch {
+		case err == nil:
+			head = branchRef.Object.SHA
+			branchExists = true
+		case gh.IsNotFound(err):
+			// Start the first spruce branch from the current default branch.
+		case err != nil:
+			return "", fmt.Errorf("reading branch %s: %w", Branch, err)
+		}
+	}
 	var parent struct {
 		Tree struct {
 			SHA string `json:"sha"`
@@ -130,12 +148,14 @@ func (a *Applier) commit(ctx context.Context, p *Patch) (string, error) {
 		return a.Client.WebURL(r.FullName + "/commit/" + commit.SHA), nil
 	}
 
-	err := a.Client.Send(ctx, http.MethodPost, base+"/git/refs", map[string]any{"ref": "refs/heads/" + Branch, "sha": commit.SHA}, nil)
-	if gh.Status(err) == http.StatusUnprocessableEntity {
-		err = a.Client.Send(ctx, http.MethodPatch, base+"/git/refs/heads/"+escapeRef(Branch), map[string]any{"sha": commit.SHA, "force": true}, nil)
-	}
-	if err != nil {
-		return "", fmt.Errorf("pushing branch %s: %w", Branch, err)
+	if branchExists {
+		if err := a.Client.Send(ctx, http.MethodPatch, base+"/git/refs/heads/"+escapeRef(Branch), map[string]any{"sha": commit.SHA}, nil); err != nil {
+			return "", fmt.Errorf("updating branch %s without force: %w", Branch, err)
+		}
+	} else {
+		if err := a.Client.Send(ctx, http.MethodPost, base+"/git/refs", map[string]any{"ref": "refs/heads/" + Branch, "sha": commit.SHA}, nil); err != nil {
+			return "", fmt.Errorf("creating branch %s: %w", Branch, err)
+		}
 	}
 
 	var open []struct {
