@@ -58,6 +58,18 @@ gh spruce card               # tulis spruce-card.svg
 gh spruce tui                # mode interaktif
 ```
 
+## Demo: pratinjau sebelum memperbaiki
+
+Mulai dari satu repo supaya usulan perubahannya mudah ditinjau:
+
+```bash
+gh spruce audit OWNER/REPO -v
+gh spruce fix OWNER/REPO --dry-run --only license,ci
+gh spruce fix OWNER/REPO --dry-run --only license,ci --show
+```
+
+Perintah pertama menjelaskan temuan. Perintah kedua menampilkan rencana penambahan lisensi dan CI tanpa mengubah GitHub. Perintah ketiga juga mencetak isi file yang akan dibuat. Jika pratinjaunya sudah sesuai, terapkan dengan `gh spruce fix OWNER/REPO --only license,ci`; `gh-spruce` akan meminta konfirmasi sebelum membuka pull request.
+
 GitHub Enterprise Server: tambahkan `--hostname ghe.example.com` (atau set `GH_HOST`). Urutan pemilihan host sama seperti `gh`: `--hostname`, lalu `GH_HOST`, lalu host tempat kamu login di `gh` kalau hanya ada satu, lalu github.com. Token diambil dari `GH_ENTERPRISE_TOKEN` / `GITHUB_ENTERPRISE_TOKEN`, atau dari `gh auth login --hostname ghe.example.com`.
 
 ## Aman dipakai

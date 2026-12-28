@@ -81,6 +81,18 @@ gh spruce audit torvalds
 gh spruce audit my-org --public --md -o HEALTH.md
 ```
 
+## Walkthrough: preview before fixing
+
+Start with one repository so the proposed changes are easy to review:
+
+```bash
+gh spruce audit OWNER/REPO -v
+gh spruce fix OWNER/REPO --dry-run --only license,ci
+gh spruce fix OWNER/REPO --dry-run --only license,ci --show
+```
+
+The first command explains the findings. The second lists the planned license and CI changes without writing to GitHub. The third also prints the proposed file contents. When the preview looks right, apply it with `gh spruce fix OWNER/REPO --only license,ci`; `gh-spruce` asks for confirmation before opening a pull request.
+
 ## Commands
 
 | Command | What it does |
